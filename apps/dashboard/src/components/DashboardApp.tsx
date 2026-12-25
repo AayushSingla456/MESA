@@ -1,0 +1,283 @@
+"use client";
+
+// The live control room: one realtime feed drives KPIs, the kitchen
+// board and the floor grid — the "three screens in sync" demo moment.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { mesa } from "@/lib/supabase";
+import { SPRING } from "@/lib/motion";
+import KpiCard from "./KpiCard";
+import LiveBoard, { type LiveOrder } from "./LiveBoard";
+import TableGrid from "./TableGrid";
+import type { DiningTable } from "mesa-shared";
+
+interface Toast {
+  id: string;
+  text: string;
+  color: string;
+}
+
+export default function DashboardApp() {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const [locationName, setLocationName] = useState("The Ember House");
+  const [orders, setOrders] = useState<LiveOrder[]>([]);
+  const [tables, setTables] = useState<DiningTable[]>([]);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const locationRef = useRef<string | null>(null);
+
+  const pushToast = useCallback((id: string, text: string, color: string) => {
+    setToasts((t) => [...t.slice(-3), { id, text, color }]);
+    setTimeout(
+      () => setToasts((t) => t.filter((x) => x.id !== `${id}`)),
+      4200,
+    );
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let channel: ReturnType<ReturnType<typeof mesa>["channel"]> | null = null;
+    const db = mesa();
+
+    // 1. session gate — no session? back to /login
+    db.auth
+      .getSession()
+      .then(({ data }) => {
+        if (cancelled) return;
+        if (!data.session) {
+          router.replace("/login");
+          return;
+        }
+        bootstrap();
+      })
+      .catch(() => {
+        if (!cancelled) router.replace("/login");
+      });
+
+    async function bootstrap() {
+      const client = mesa();
+      const { data: loc, error: locErr } = await client
+        .from("locations")
+        .select("id, name")
+        .limit(1)
+        .maybeSingle();
+      if (cancelled) return;
+      if (locErr) {
+        setLoadError(`Could not load location: ${locErr.message}`);
+        setReady(true);
+        return;
+      }
+      if (!loc) {
+        setLoadError("No location found — run supabase/seed.sql first.");
+        setReady(true);
+        return;
+      }
+      setLocationName(loc.name);
+      locationRef.current = loc.id;
+
+      try {
+        const [ordersData, tablesData] = await Promise.all([
+          client.mesa.getOrders(loc.id),
+          client.mesa.getTables(loc.id),
+        ]);
+        if (cancelled) return;
+        setOrders(ordersData);
+        setTables(tablesData);
+      } catch (e) {
+        if (cancelled) return;
+        setLoadError(e instanceof Error ? e.message : String(e));
+        setReady(true);
+        return;
+      }
+      setReady(true);
+
+      // 2. realtime: any order insert/update anywhere re-syncs the board
+      channel = client.channel(`dashboard-orders-${loc.id}`);
+      channel
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "orders",
+            filter: `location_id=eq.${loc.id}`,
+          },
+          () => {
+            client.mesa.getOrders(loc.id).then((rows) => {
+              if (!cancelled) setOrders(rows);
+            }).catch(() => {
+              /* transient — next event re-syncs */
+            });
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "orders", filter: `location_id=eq.${loc.id}` },
+          (payload) => {
+            const row = payload.new as unknown as {
+              id: string;
+              total: number;
+              source: string;
+            };
+            if (!cancelled) {
+              pushToast(
+                `order-${row.id}`,
+                `New ${row.source === "mobile" ? "mobile" : "POS"} order · ${row.id.slice(0, 8)} · $${Number(row.total).toFixed(2)}`,
+                "#F59E0B",
+              );
+            }
+          },
+        )
+        .on("system", "postgres_changes", (status) => {
+          if (!cancelled) setLive(status === "SUBSCRIBED");
+        })
+        .subscribe();
+    }
+
+    return () => {
+      cancelled = true;
+      if (channel) db.removeChannel(channel).catch(() => {});
+    };
+  }, [router, pushToast]);
+
+  // KPIs — computed in an effect so `new Date()` never runs during prerender.
+  // "Today" means the restaurant's local day, not UTC.
+  const [kpi, setKpi] = useState({
+    revenue: "$0.00",
+    liveCount: 0,
+    aov: "$0.00",
+    busyTables: "0 / —",
+  });
+  useEffect(() => {
+    const localDay = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate(),
+      ).padStart(2, "0")}`;
+    const today = localDay(new Date());
+    const todays = orders.filter((o) => localDay(new Date(o.created_at)) === today);
+    const live = todays.filter(
+      (o) => o.status === "pending" || o.status === "preparing" || o.status === "ready",
+    );
+    const revenue = todays
+      .filter((o) => o.status !== "cancelled")
+      .reduce((s, o) => s + Number(o.total), 0);
+    const aov = todays.length ? revenue / todays.length : 0;
+    const busyTables = new Set(live.map((o) => o.table_id).filter(Boolean)).size;
+    setKpi({
+      revenue: `$${revenue.toFixed(2)}`,
+      liveCount: live.length,
+      aov: `$${aov.toFixed(2)}`,
+      busyTables: `${busyTables} / ${tables.length || "—"}`,
+    });
+  }, [orders, tables]);
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-6 py-8">
+      {/* header */}
+      <motion.header
+        initial={{ opacity: 0, y: -16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={SPRING}
+        className="mb-8 flex items-center gap-3"
+      >
+        <div
+          className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-md"
+          style={{ background: "linear-gradient(135deg,#F59E0B,#EA580C)" }}
+        >
+          <span className="text-lg font-black">M</span>
+          <span className="-ml-0.5 text-xs">→</span>
+        </div>
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+            {locationName}
+          </h1>
+          <p className="text-xs text-zinc-400">
+            Live control room ·{" "}
+            <span
+              className={`inline-flex items-center gap-1 ${
+                live ? "text-emerald-600" : "text-amber-600"
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  live ? "animate-pulse bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+              {live ? "connected" : "connecting…"}
+            </span>
+          </p>
+        </div>
+        <button
+          onClick={() =>
+            mesa().auth.signOut().then(() => router.replace("/login"))
+          }
+          className="ml-auto rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50"
+        >
+          Sign out
+        </button>
+      </motion.header>
+
+      {!ready ? (
+        <div className="py-24 text-center text-sm text-zinc-400">
+          Loading the floor…
+        </div>
+      ) : loadError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          <p className="font-semibold">Couldn't load live data</p>
+          <p className="mt-1 font-mono text-xs">{loadError}</p>
+          <button
+            onClick={() => location.reload()}
+            className="mt-3 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Retry
+          </button>
+        </div>
+      ) : (
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...SPRING, delay: 0.05 }}
+          className="flex flex-col gap-6"
+        >
+          <div className="grid grid-cols-4 gap-4">
+            <KpiCard label="Revenue today" value={kpi.revenue} sub="all sources" icon="💸" />
+            <KpiCard label="Live orders" value={String(kpi.liveCount)} sub="pending → ready" icon="🔥" />
+            <KpiCard label="Avg order" value={kpi.aov} sub="today" icon="📊" />
+            <KpiCard label="Tables in use" value={kpi.busyTables} sub="live floor" icon="🪑" />
+          </div>
+
+          <div className="grid grid-cols-5 gap-6">
+            <div className="col-span-3">
+              <LiveBoard orders={orders} />
+            </div>
+            <div className="col-span-2">
+              <TableGrid tables={tables} orders={orders} />
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* new-order toasts */}
+      <div className="pointer-events-none fixed right-5 top-5 z-50 flex flex-col gap-2">
+        <AnimatePresence>
+          {toasts.map((t) => (
+            <motion.div
+              key={t.id}
+              initial={{ opacity: 0, x: 80, scale: 0.9 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 40 }}
+              transition={SPRING}
+              className="rounded-xl border bg-white px-4 py-3 text-sm font-medium shadow-lg"
+              style={{ borderColor: `${t.color}55`, color: t.color }}
+            >
+              {t.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

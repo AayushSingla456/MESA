@@ -17,21 +17,41 @@ export interface MesaApi {
 function buildApi(client: SupabaseClient): MesaApi {
   return {
     async getMenu(locationId) {
-      const [{ data: categories }, { data: items }] = await Promise.all([
+      const [catRes, itemRes] = await Promise.all([
         client.from("menu_categories").select("*").eq("location_id", locationId).order("sort_order"),
         client.from("menu_items").select("*").eq("location_id", locationId),
       ]);
-      return { categories: categories ?? [], items: items ?? [] };
+      if (catRes.error) throw new Error(`menu_categories: ${catRes.error.message}`);
+      if (itemRes.error) throw new Error(`menu_items: ${itemRes.error.message}`);
+      const items = (itemRes.data ?? []).map((r: any) => ({
+        ...r,
+        price: Number(r.price),
+      }));
+      return { categories: (catRes.data ?? []) as MenuCategory[], items: items as MenuItem[] };
     },
     async getTables(locationId) {
-      const { data } = await client.from("dining_tables").select("*").eq("location_id", locationId);
-      return (data ?? []) as DiningTable[];
+      const res = await client.from("dining_tables").select("*").eq("location_id", locationId);
+      if (res.error) throw new Error(`dining_tables: ${res.error.message}`);
+      return (res.data ?? []) as DiningTable[];
     },
     async getOrders(locationId, opts) {
       let q = client.from("orders").select("*, order_items(*)").eq("location_id", locationId);
       if (opts?.status) q = q.eq("status", opts.status);
-      const { data } = await q;
-      return (data ?? []) as (Order & { items?: OrderItem[] })[];
+      const res = await q;
+      if (res.error) throw new Error(`orders: ${res.error.message}`);
+      // PostgREST embeds land under `order_items`; Postgres numerics arrive as
+      // strings. Normalize both so every client (dashboard / mobile / POS)
+      // gets a consistent shape.
+      return (res.data ?? []).map((row: any) => ({
+        ...row,
+        items: (row.order_items ?? []).map((i: any) => ({
+          ...i,
+          unit_price: Number(i.unit_price),
+          qty: Number(i.qty),
+        })),
+        subtotal: Number(row.subtotal),
+        total: Number(row.total),
+      })) as (Order & { items?: OrderItem[] })[];
     },
     async placeOrder(req) {
       // server-side pricing + totals via edge function; falls back to direct

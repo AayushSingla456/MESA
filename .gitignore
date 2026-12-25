@@ -21,6 +21,7 @@ obj/
 .env.local
 .env.*.local
 *.p12
+apps/pos/MesaPos/config.json
 
 # Supabase local dev
 supabase/.temp/

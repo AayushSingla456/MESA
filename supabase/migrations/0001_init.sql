@@ -260,3 +260,14 @@ alter table public.order_events replica identity full;
 
 -- Realtime: authenticated staff/owner dashboards and the mobile order tracker
 -- subscribe here; RLS above governs what each role receives.
+
+-- ---------- GRANTS ----------
+-- RLS controls which rows; GRANTs control which operations are allowed at all.
+grant select on public.locations, public.menu_categories,
+              public.menu_items, public.dining_tables
+  to anon, authenticated;
+grant insert on public.orders, public.order_items to anon;
+grant all on public.locations, public.menu_categories, public.menu_items,
+            public.dining_tables, public.customers, public.orders,
+            public.order_items, public.order_events
+  to authenticated, service_role;
