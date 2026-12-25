@@ -78,12 +78,14 @@ export default function DashboardApp() {
       setLocationName(loc.name);
       locationRef.current = loc.id;
 
+      let initialOrders: LiveOrder[] = [];
       try {
         const [ordersData, tablesData] = await Promise.all([
           client.mesa.getOrders(loc.id),
           client.mesa.getTables(loc.id),
         ]);
         if (cancelled) return;
+        initialOrders = ordersData;
         setOrders(ordersData);
         setTables(tablesData);
       } catch (e) {
@@ -94,45 +96,40 @@ export default function DashboardApp() {
       }
       setReady(true);
 
-      // 2. realtime: any order insert/update anywhere re-syncs the board
+      // 2. realtime: any order change re-syncs the board. New orders are
+      //    detected by diffing ids (the event payload's `new` row is empty —
+      //    the live table lacks `replica identity full`, so payload fields
+      //    like source/total are not trustworthy here).
+      const prevIdsRef = { current: new Set<string>() };
+      const syncOrders = () => {
+        client.mesa.getOrders(loc.id).then((rows) => {
+          if (cancelled) return;
+          const ids = new Set(rows.map((r) => r.id));
+          const newRows = rows.filter((r) => !prevIdsRef.current.has(r.id));
+          prevIdsRef.current = ids;
+          setOrders(rows);
+          for (const o of newRows) {
+            pushToast(`order-${o.id}`, `New order · ${o.id.slice(0, 8)} · $${Number(o.total).toFixed(2)}`, "#F59E0B");
+          }
+        }).catch(() => {
+          /* transient — next event re-syncs */
+        });
+      };
+      // seed the diff set so the initial load doesn't toast old orders
+      prevIdsRef.current = new Set(initialOrders.map((r) => r.id));
+
       channel = client.channel(`dashboard-orders-${loc.id}`);
       channel
         .on(
           "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "orders",
-            filter: `location_id=eq.${loc.id}`,
-          },
-          () => {
-            client.mesa.getOrders(loc.id).then((rows) => {
-              if (!cancelled) setOrders(rows);
-            }).catch(() => {
-              /* transient — next event re-syncs */
-            });
-          },
-        )
-        .on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "orders", filter: `location_id=eq.${loc.id}` },
-          (payload) => {
-            const row = payload.new as unknown as {
-              id: string;
-              total: number;
-              source: string;
-            };
-            if (!cancelled) {
-              pushToast(
-                `order-${row.id}`,
-                `New ${row.source === "mobile" ? "mobile" : "POS"} order · ${row.id.slice(0, 8)} · $${Number(row.total).toFixed(2)}`,
-                "#F59E0B",
-              );
-            }
-          },
+          { event: "*", schema: "public", table: "orders", filter: `location_id=eq.${loc.id}` },
+          () => syncOrders(),
         )
         .on("system", "postgres_changes", (status) => {
-          if (!cancelled) setLive(status === "SUBSCRIBED");
+          if (cancelled) return;
+          // realtime-js delivers the system payload as an object:
+          // { status: "ok" | "timed_out" | "error" | "closed", extension, message }
+          setLive((status as { status?: string })?.status === "ok");
         })
         .subscribe();
     }
