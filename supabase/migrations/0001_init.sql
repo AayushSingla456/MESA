@@ -117,11 +117,11 @@ $$;
 
 create trigger trg_items_updated
 before update on public.menu_items
-for each row execute function public.set_updated_at();
+for each row execute function set_updated_at();
 
 create trigger trg_orders_updated
 before update on public.orders
-for each row execute function public.set_updated_at();
+for each row execute function set_updated_at();
 
 -- every status change is an auditable event (drives pushes + dashboard feed)
 create or replace function public.log_order_status()
@@ -131,7 +131,7 @@ as $$
 begin
   if new.status is distinct from old.status then
     insert into public.order_events (order_id, status, note)
-    values (new.id, new.status, tg_argv[1]);
+    values (new.id, new.status, null);
   end if;
   return new;
 end;
@@ -139,7 +139,7 @@ $$;
 
 create trigger trg_order_events
 after update of status on public.orders
-for each row execute function public.log_order_status(coalesce(tg_narg[1], ''));
+for each row execute function log_order_status();
 
 -- ---------- RLS: role helpers ----------
 -- clients set app_metadata.role = 'staff' | 'owner' after login
