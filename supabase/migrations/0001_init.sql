@@ -231,7 +231,7 @@ create policy "staff_update_orders" on public.orders
 
 create policy "staff_delete_orders" on public.orders
   for delete to authenticated
-  using (public.is_owner()) with check (public.is_owner());
+  using (public.is_owner());
 
 -- order_items / events: follow the parent order's visibility
 create policy "auth_select_order_items" on public.order_items
