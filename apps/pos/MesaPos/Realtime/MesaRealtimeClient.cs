@@ -1,16 +1,19 @@
 // MESA POS — minimal Supabase realtime client
-// Mirrors the @supabase/realtime-js 2.x wire protocol (vsn=2.0.0):
+// Phoenix wire protocol, ARRAY frame form (what the current service speaks):
+//   frame  : [join_ref, ref, topic, event, payload]
 //   url    : wss://{host}/realtime/v1/websocket?vsn=2.0.0&apikey={anon}
-//   join   : {"topic":"realtime:public:{table}","event":"phx_join","ref":"1",
-//             "payload":{"access_token":"{jwt}","config":{"postgres_changes":[{...}]}},"token":null}
-//   heart  : {"topic":"phoenix","event":"phx_heartbeat","ref":"hbN","payload":{"jwt":"{jwt}"}}
-//   change : {"topic":"realtime:public:{table}","event":"postgres_changes","ref":"","payload":{...}}
-// The live table has no effective replica identity full, so change payloads carry
-// empty `new` rows — the UI detects new orders by diffing ids against a REST re-sync,
-// exactly like the verified dashboard implementation.
+//   join   : ["1","1","realtime:public:orders","phx_join",{"access_token":jwt,
+//                   "config":{"postgres_changes":[{"event":"*","schema":"public","table":"orders"}]}}]
+//   ack    : join reply carries the binding list; a system frame
+//            {"message":"Subscribed to PostgreSQL","status":"ok"} confirms it
+//   heart  : ["hbN","hbN","phoenix","phx_heartbeat",{"jwt":jwt}]
+//   change : ["","",topic,"postgres_changes",{"data":{"table","type","record","columns"}}]
+// IMPORTANT: the legacy object form {"topic":...,"event":...,"ref":...} is
+// SILENTLY IGNORED by the service (no join ack, no events, no heartbeats).
+// Verified against a live join + INSERT on 2026-12-26 (array form delivered
+// the event in <1s; object form received 0 messages in 25s).
 using System.Net.WebSockets;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace MesaPos.Realtime;
@@ -21,7 +24,7 @@ public sealed class MesaRealtimeClient : IDisposable
     private readonly string _anonKey;
     private readonly string? _accessToken;
     private readonly string _table;
-    private readonly object _sendLock = new();
+    private readonly SemaphoreSlim _sendGate = new(1, 1);
     private ClientWebSocket? _ws;
     private CancellationTokenSource? _cts;
     private Task? _runTask;
@@ -32,8 +35,20 @@ public sealed class MesaRealtimeClient : IDisposable
     public event Action? Connected;
     public event Action? Disconnected;
 
+    /// <summary>Raised when the server confirms the postgres subscription
+    /// (system frame "Subscribed to PostgreSQL", status ok). Until this fires,
+    /// no change events will arrive on the socket.</summary>
+    public event Action<string>? Joined;
+    /// <summary>Raised when the join/subscription is rejected (status error/timeout).</summary>
+    public event Action<string>? JoinFailed;
+
+    /// <summary>MESA_DEBUG diagnostics: every wire frame in both directions.</summary>
+    public event Action<string, string>? FrameLog;
+
     public bool IsConnected { get; private set; }
+    public bool IsSubscribed { get; private set; }
     public string? LastChangeTopic { get; private set; }
+    public string? LastChangeType { get; private set; }
 
     public MesaRealtimeClient(string supabaseUrl, string anonKey, string? accessToken, string table = "orders")
     {
@@ -58,6 +73,7 @@ public sealed class MesaRealtimeClient : IDisposable
         int backoff = 1; // seconds, doubles up to 30
         while (!ct.IsCancellationRequested)
         {
+            IsSubscribed = false;
             try
             {
                 await ConnectAndListenAsync(ct);
@@ -88,7 +104,7 @@ public sealed class MesaRealtimeClient : IDisposable
         IsConnected = true;
         Connected?.Invoke();
 
-        await SendJsonCoreAsync(ws, JoinPayload(), ct);
+        await SendFrameCoreAsync(ws, JoinFrame(), ct);
 
         using var hbCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var heartbeat = Task.Run(() => HeartbeatAsync(ws, hbCts.Token));
@@ -113,21 +129,22 @@ public sealed class MesaRealtimeClient : IDisposable
             n++;
             try
             {
+                var frame = new JsonArray();
+                frame.Add($"hb{n}");          // join_ref
+                frame.Add($"hb{n}");           // ref
+                frame.Add("phoenix");          // topic
+                frame.Add("phx_heartbeat");    // event
                 var payload = new JsonObject();
                 if (_accessToken is not null) payload["jwt"] = _accessToken;
-                await SendJsonCoreAsync(ws, new JsonObject
-                {
-                    ["topic"] = "phoenix",
-                    ["event"] = "phx_heartbeat",
-                    ["payload"] = payload,
-                    ["ref"] = $"hb{n}",
-                }, ct);
+                frame.Add(payload);
+                await SendFrameCoreAsync(ws, frame, ct);
             }
             catch { /* socket closing; receive loop drives reconnect */ }
         }
     }
 
-    private JsonObject JoinPayload()
+    // ARRAY frame: [join_ref, ref, topic, event, payload]
+    private JsonNode JoinFrame()
     {
         var config = new JsonObject
         {
@@ -144,25 +161,34 @@ public sealed class MesaRealtimeClient : IDisposable
         var payload = new JsonObject { ["config"] = config };
         if (_accessToken is not null) payload["access_token"] = _accessToken;
 
-        return new JsonObject
-        {
-            ["topic"] = $"realtime:public:{_table}",
-            ["event"] = "phx_join",
-            ["payload"] = payload,
-            ["ref"] = "1",
-            ["token"] = null,
-        };
+        var frame = new JsonArray();
+        frame.Add("1");                       // join_ref
+        frame.Add("1");                        // ref
+        frame.Add($"realtime:public:{_table}"); // topic
+        frame.Add("phx_join");                 // event
+        frame.Add(payload);                    // payload
+        return frame;
     }
 
-    private static async Task SendJsonCoreAsync(ClientWebSocket ws, JsonNode json, CancellationToken ct)
+    private async Task SendFrameCoreAsync(ClientWebSocket ws, JsonNode json, CancellationToken ct)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(json.ToJsonString());
-        await ws.SendAsync(bytes, WebSocketMessageType.Text, true, ct);
+        string text = json.ToJsonString();
+        FrameLog?.Invoke("TX", text);
+        await _sendGate.WaitAsync(ct);
+        try
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
+            await ws.SendAsync(bytes, WebSocketMessageType.Text, true, ct);
+        }
+        finally
+        {
+            _sendGate.Release();
+        }
     }
 
     private async Task ReceiveLoopAsync(ClientWebSocket ws, CancellationToken ct)
     {
-        byte[] buffer = new byte[16 * 1024];
+        byte[] buffer = new byte[64 * 1024];
         var message = new StringBuilder();
         while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
         {
@@ -174,6 +200,7 @@ public sealed class MesaRealtimeClient : IDisposable
 
             string text = message.ToString();
             message.Clear();
+            FrameLog?.Invoke("RX", text);
             HandleMessage(text);
         }
     }
@@ -183,21 +210,65 @@ public sealed class MesaRealtimeClient : IDisposable
         LastChangeTopic = null;
         try
         {
-            var msg = JsonNode.Parse(text) as JsonObject;
-            if (msg is null) return;
-            string? topic = msg["topic"]?.GetValue<string>();
-            string? evt = msg["event"]?.GetValue<string>();
+            var msg = JsonNode.Parse(text);
+            // Current service sends ARRAY frames: [join_ref, ref, topic, event, payload].
+            // Tolerate the legacy object form {topic,event,payload} as well.
+            JsonNode? payload;
+            string? topic;
+            string? evt;
+            if (msg is JsonArray arr && arr.Count >= 5)
+            {
+                topic = arr[2] is JsonNode t2 ? t2.GetValue<string>() : null;
+                evt = arr[3] is JsonNode e2 ? e2.GetValue<string>() : null;
+                payload = arr[4];
+            }
+            else if (msg is JsonObject obj)
+            {
+                topic = obj["topic"]?.GetValue<string>();
+                evt = obj["event"]?.GetValue<string>();
+                payload = obj["payload"];
+            }
+            else return;
+
+            if (evt is null || topic is null) return;
 
             // postgres_changes: the authoritative "something changed" signal.
-            if (evt is "postgres_changes" && topic is not null && topic.Contains("realtime:public:", StringComparison.Ordinal))
+            if (evt is "postgres_changes" && topic.Contains("realtime:public:", StringComparison.Ordinal))
             {
                 LastChangeTopic = topic;
+                LastChangeType = (payload?["data"]?["type"])?.GetValue<string>();
                 Changed?.Invoke();
+                return;
+            }
+
+            // System frames confirm (or reject) the postgres subscription.
+            if (evt is "system" && payload is JsonObject sp)
+            {
+                string status = sp["status"]?.GetValue<string>() ?? "";
+                string messageText = sp["message"]?.GetValue<string>() ?? "";
+                string ext = sp["extension"]?.GetValue<string>() ?? "";
+                if (status is "ok" && ext is "postgres_changes")
+                {
+                    IsSubscribed = true;
+                    Joined?.Invoke($"{topic} ({messageText})");
+                }
+                else if (status is "error" or "timeout")
+                {
+                    JoinFailed?.Invoke($"{topic} {status}: {messageText}");
+                }
+                return;
+            }
+
+            // Join reply carrying a config binding list: subscription accepted.
+            if (evt is "phx_reply" && topic.Contains("realtime:public:", StringComparison.Ordinal))
+            {
+                if (payload?["response"]?["status"]?.GetValue<string>() is string s && s is not "ok")
+                    JoinFailed?.Invoke($"{topic} {s} {payload?["response"]?["message"]?.GetValue<string>() ?? ""}");
             }
         }
-        catch (JsonException)
+        catch (Exception)
         {
-            // Non-JSON control text; ignore — connection state is driven by close/heartbeat.
+            // Non-JSON or unexpected frame; ignore — connection state is driven by close/heartbeat.
         }
     }
 

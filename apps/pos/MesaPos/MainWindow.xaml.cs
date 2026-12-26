@@ -20,6 +20,25 @@ public partial class MainWindow : Window
     private Location? _location;
     private List<DiningTable> _tables = new();
     private List<Order> _liveOrders = new();
+    private static readonly object _realtimeLogLock = new();
+
+    // MESA_DEBUG=1: append a timestamped realtime lifecycle line so a live roundtrip
+    // (WS connect -> postgres_changes -> REST re-sync) can be proven from a log,
+    // not from a flaky screenshot. Gated, lock-guarded, and crash-safe.
+    private void LogRealtime(string msg)
+    {
+        if (Environment.GetEnvironmentVariable("MESA_DEBUG") != "1") return;
+        lock (_realtimeLogLock)
+        {
+            try
+            {
+                string line = $"{DateTime.Now:HH:mm:ss.fff}  {msg}{Environment.NewLine}";
+                System.IO.File.AppendAllText(
+                    System.IO.Path.Combine(AppContext.BaseDirectory, "realtime-debug.txt"), line);
+            }
+            catch { /* diagnostics must never take the app down */ }
+        }
+    }
 
     public MainWindow()
     {
@@ -207,9 +226,13 @@ public partial class MainWindow : Window
         if (_config is null) return;
         StopRealtime();
         var client = new MesaRealtimeClient(_config.SupabaseUrl, _config.SupabaseKey, _api!.AccessToken);
-        client.Connected += () => OnUi(() => SetConnection(true, "live"));
-        client.Disconnected += () => OnUi(() => SetConnection(false, "reconnecting…"));
+        client.Connected += () => { LogRealtime("WS connected"); OnUi(() => SetConnection(true, "live")); };
+        client.Disconnected += () => { LogRealtime("WS disconnected"); OnUi(() => SetConnection(false, "reconnecting…")); };
+        client.Joined += t => LogRealtime("WS join ok topic=" + t);
+        client.JoinFailed += r => LogRealtime("WS join FAILED: " + r);
+        client.FrameLog += (dir, text) => LogRealtime($"WS {dir} " + (text.Length > 400 ? text.Substring(0, 400) + "…" : text));
         client.Changed += DebouncedRefresh;
+        LogRealtime("realtime pipeline started");
         client.Start();
         _realtime = client;
     }
@@ -223,6 +246,7 @@ public partial class MainWindow : Window
 
     private void DebouncedRefresh()
     {
+        LogRealtime($"realtime changed event (topic={_realtime?.LastChangeTopic ?? "?"}, type={_realtime?.LastChangeType ?? "?"})");
         _refreshGate ??= Task.Delay(TimeSpan.FromMilliseconds(400))
             .ContinueWith(_ => RefreshOrdersAsync());
     }
@@ -243,6 +267,7 @@ public partial class MainWindow : Window
                 FloorView.SetFloorData(_tables, _liveOrders);
                 KitchenView.RefreshQueue(_liveOrders, TablesById());
             });
+            LogRealtime($"REST re-sync: {fresh.Count} live orders");
         }
         catch (ApiError)
         {
