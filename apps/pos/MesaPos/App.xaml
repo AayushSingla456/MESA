@@ -194,12 +194,14 @@
         </Style>
 
         <Style TargetType="ScrollBar">
-            <Setter Property="Width" Value="8"/>
+            <Setter Property="Width" Value="12"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
                         <Grid Background="Transparent">
+                            <Border Background="{StaticResource B.Line}" CornerRadius="3"
+                                    Width="3" HorizontalAlignment="Center"/>
                             <Track x:Name="PART_Track" IsDirectionReversed="True">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource SbRepeat}"/>
@@ -208,10 +210,10 @@
                                     <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource SbRepeat}"/>
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb>
+                                    <Thumb Margin="4,0">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border Background="{StaticResource B.Line}" CornerRadius="4"/>
+                                                <Border Background="{StaticResource B.Sub}" CornerRadius="6"/>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>

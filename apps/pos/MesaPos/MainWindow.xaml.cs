@@ -64,6 +64,59 @@ public partial class MainWindow : Window
             }
         }
 
+        // MESA_DEBUG=1: dump real WPF layout sizes so window/DPI issues are measured, not guessed.
+        if (Environment.GetEnvironmentVariable("MESA_DEBUG") == "1")
+        {
+            var dbg = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            dbg.Tick += (_, _) =>
+            {
+                dbg.Stop();
+                try
+                {
+                    string text =
+                        $"window: {ActualWidth} x {ActualHeight} (dpi={VisualTreeHelper.GetDpi(this).PixelsPerDip:F3})\n" +
+                        $"shell: {ShellRoot.ActualWidth} x {ShellRoot.ActualHeight}\n" +
+                        $"floorview: {FloorView.ActualWidth} x {FloorView.ActualHeight}\n" +
+                        $"tablegrid: {FloorView.TableGrid.ActualWidth} x {FloorView.TableGrid.ActualHeight}\n";
+                    var card = FloorView.TicketCard;
+                    var c0 = card.TransformToVisual(ShellRoot).Transform(new Point(0, 0));
+                    text +=
+                        $"card: {card.ActualWidth} x {card.ActualHeight} at ({c0.X:F1},{c0.Y:F1})\n" +
+                        $"menuscroller: {FloorView.MenuScroller.ActualWidth} x {FloorView.MenuScroller.ActualHeight}\n" +
+                        $"menupanel: {FloorView.MenuPanel.ActualWidth} x {FloorView.MenuPanel.ActualHeight}\n";
+                    // MESA_MENU=1: enumerate exactly what WPF put in the menu panel, so we
+                    // measure rendered content instead of guessing from a flaky screenshot.
+                    if (Environment.GetEnvironmentVariable("MESA_MENU") == "1")
+                    {
+                        int catCount = 0, itemCount = 0;
+                        var sb = new System.Text.StringBuilder();
+                        sb.AppendLine($"menupanel children: {FloorView.MenuPanel.Children.Count}");
+                        foreach (UIElement child in FloorView.MenuPanel.Children)
+                        {
+                            if (child is TextBlock tb)
+                            {
+                                catCount++;
+                                sb.AppendLine($"  CATEGORY #{catCount}: \"{tb.Text}\"");
+                            }
+                            else if (child is Border)
+                            {
+                                itemCount++;
+                            }
+                        }
+                        sb.AppendLine($"totals: {catCount} categories, {itemCount} item rows");
+                        text += sb.ToString();
+                    }
+                    System.IO.File.WriteAllText(
+                        System.IO.Path.Combine(AppContext.BaseDirectory, "layout-debug.txt"), text);
+                }
+                catch (Exception ex)
+                {
+                    CrashLog.Write("layout debug dump failed", ex);
+                }
+            };
+            dbg.Start();
+        }
+
         // safety net: REST poll every 60s even if realtime misses an event
         _safetyPoll = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _safetyPoll.Tick += async (_, _) => await RefreshOrdersAsync();
