@@ -2,7 +2,8 @@
 // Single source of truth for order creation: validates, computes totals,
 // creates customer (upsert by phone), inserts order + items atomically,
 // emits realtime events. Used by the mobile app (customers) so RLS stays
-// simple; POS writes orders directly via PostgREST as staff/owner.
+// simple; POS writes orders directly via PostgREST as staff/owner. The
+// guest web menu (apps/dashboard /menu) calls this function anonymously.
 //
 // Deploy: supabase functions deploy place-order
 

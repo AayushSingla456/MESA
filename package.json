@@ -2,14 +2,13 @@
   "name": "mesa",
   "version": "1.0.0",
   "private": true,
-  "description": "Mesa — F&B Business-in-a-Box: customer mobile app (Expo), owner web dashboard (Next.js), staff POS (WPF), one Supabase backend",
+  "description": "Mesa — F&B Business-in-a-Box: web guest menu, owner control room (Next.js), one Supabase backend",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
     "dev:dashboard": "npm run dev --workspace dashboard",
-    "dev:mobile": "npm run start --workspace mobile",
     "build:dashboard": "npm run build --workspace dashboard"
   }
 }
