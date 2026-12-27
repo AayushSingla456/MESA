@@ -1,5 +1,5 @@
-import DashboardApp from "@/components/DashboardApp";
+import LandingPage from "./landing";
 
 export default function Page() {
-  return <DashboardApp />;
+  return <LandingPage />;
 }

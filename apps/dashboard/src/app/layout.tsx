@@ -8,14 +8,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Mesa — Control Room",
-  description: "F&B Business-in-a-Box: live orders, floor and revenue",
+  title: "Mesa — F&B Business-in-a-Box",
+  description: "Explore our menu • Order online • Enjoy your meal",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-[#0b0f17]">
+        {children}
+      </body>
     </html>
   );
 }
