@@ -161,11 +161,12 @@ Guest sees live status update on /confirmation
    - Copy contents of `supabase/patches/0002_fix_app_role_and_pos_insert.sql`
    - Copy contents of `supabase/patches/0003_mobile_order_visibility.sql`
    - Copy contents of `supabase/patches/0004_table_availability.sql`
+   - Copy contents of `supabase/patches/0005_security_hardening.sql`
 
 4. **Create users** (Supabase Auth):
    - Open Supabase dashboard → Authentication → Users
-   - Create owner account: `owner@mesa.dev` / `mesa@developement`
-   - (Optional) Create staff account: `staff@mesa.dev` / `staff@mesa`
+   - Create an owner account with a strong, unique password.
+   - Optionally create a staff account with a strong, unique password.
    - Assign roles via app_metadata:
      ```sql
      UPDATE auth.users
@@ -182,8 +183,8 @@ Guest sees live status update on /confirmation
 
 2. **Create environment file** (`apps/dashboard/.env.local`):
    ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://zarnuulyiwlctyunnokk.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_OYnyhWYyvGWTdWGY29gGgg_Z5_QW4xg
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
    ```
 
 3. **Run the app**:
@@ -263,13 +264,6 @@ mesa/
 - **Live orders / Tables in use** are date-agnostic — they mirror the kitchen board, so an order from last night still counts until served
 - **Guest order visibility**: Anon users can only read their own *pending* mobile orders; once staff move an order forward, the confirmation page's live status stops updating (by design — no PII leakage)
 - **Table busy-state**: A table is "busy" if it has any order in `pending`, `preparing`, or `ready` status
-
-## Demo Credentials
-
-For the live Supabase project (`zarnuulyiwlctyunnokk`):
-
-- **Owner**: `owner@mesa.dev` / `mesa@developement`
-- **Staff**: `staff@mesa.dev` / `staff@mesa`
 
 ## Roadmap (v2)
 

@@ -9,7 +9,7 @@ export default {
     extend: {
       colors: {
         primary: "#0b0f17",
-        secondary: "#111827", 
+        secondary: "#111827",
         card: "#1f293d",
         emerald: {
           500: "#22c55e",
@@ -25,4 +25,4 @@ export default {
     },
   },
   plugins: [],
-}
+};

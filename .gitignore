@@ -33,3 +33,5 @@ Thumbs.db
 
 # EAS
 .eas/
+
+.vercel

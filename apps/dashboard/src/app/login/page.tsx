@@ -90,9 +90,6 @@ export default function LoginPage() {
           </motion.button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-gray-600">
-          Accounts: <code>owner@mesa.dev</code> · <code>staff@mesa.dev</code>
-        </p>
       </motion.div>
     </div>
   );

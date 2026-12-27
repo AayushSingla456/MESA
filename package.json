@@ -9,6 +9,9 @@
   ],
   "scripts": {
     "dev:dashboard": "npm run dev --workspace dashboard",
-    "build:dashboard": "npm run build --workspace dashboard"
+    "build:dashboard": "npm run build --workspace dashboard -- --webpack",
+    "lint": "npm run lint --workspace dashboard",
+    "typecheck": "npm run typecheck --workspace dashboard",
+    "ci": "npm run lint && npm run typecheck && npm run build:dashboard"
   }
 }

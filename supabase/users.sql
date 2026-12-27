@@ -3,9 +3,8 @@
 -- email, and the role in raw_app_meta_data (which RLS reads). Idempotent:
 -- safe to re-run. Change the two passwords below before running.
 --
--- LIVE instance credentials (Supabase zarnuulyiwlctyunnokk):
---   owner@mesa.dev / mesa@developement   (role: owner, full CRUD)
---   staff@mesa.dev — password not recorded here; reset via SQL if needed.
+-- LIVE instance users (Supabase project reference is intentionally omitted).
+-- Passwords are managed only in Supabase Auth and must never be committed.
 
 create extension if not exists pgcrypto;
 

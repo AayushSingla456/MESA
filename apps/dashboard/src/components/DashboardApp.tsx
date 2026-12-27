@@ -86,10 +86,11 @@ export default function DashboardApp() {
 
     // 1. session gate — no session? back to /login
     db.auth
-      .getSession()
+      .getUser()
       .then(({ data }) => {
         if (cancelled) return;
-        if (!data.session) {
+        const role = data.user?.app_metadata?.role;
+        if (!data.user || !["owner", "staff"].includes(role)) {
           router.replace("/login");
           return;
         }
