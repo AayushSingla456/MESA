@@ -25,10 +25,20 @@ export default function TableGrid({
     preparing: "#3B82F6",
     ready: "#22C55E",
   };
+  const busyCount = busyByTable.size;
 
   return (
     <section className="rounded-xl border border-white/10 bg-[#111827] p-4">
-      <h2 className="mb-3 text-sm font-semibold text-gray-300">Floor · live tables</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-gray-300">Floor · live tables</h2>
+          <p className="mt-1 text-[11px] text-gray-500">{busyCount} occupied · {Math.max(0, tables.length - busyCount)} available</p>
+        </div>
+        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" /> free
+          <span className="h-2 w-2 rounded-full bg-amber-400" /> active
+        </div>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {tables.map((t) => {
           const status = busyByTable.get(t.id);

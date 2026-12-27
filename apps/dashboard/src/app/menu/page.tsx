@@ -1,7 +1,7 @@
 "use client";
 
 // Ultra-premium luxury menu page with real Supabase menu data + functioning cart
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { SPRING } from "@/lib/motion";
 import { useCart } from "@/lib/cart-context";
@@ -62,6 +62,8 @@ export default function MenuPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [addedItem, setAddedItem] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,7 +91,16 @@ export default function MenuPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const filteredItems = selectedCat ? items.filter((i) => i.category_id === selectedCat) : items;
+  const filteredItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return items.filter((item) => {
+      const matchesCategory = !selectedCat || item.category_id === selectedCat;
+      const matchesAvailability = !availableOnly || item.available;
+      const matchesQuery = !normalizedQuery ||
+        `${item.name} ${item.description ?? ""}`.toLowerCase().includes(normalizedQuery);
+      return matchesCategory && matchesAvailability && matchesQuery;
+    });
+  }, [availableOnly, items, query, selectedCat]);
 
   function handleAddToCart(item: MenuItem, imageUrl?: string) {
     addItem({
@@ -146,10 +157,11 @@ export default function MenuPage() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="flex items-center gap-3 overflow-x-auto pb-2 scroll-smooth mb-10"
+              className="sticky top-16 z-30 -mx-2 mb-8 flex items-center gap-3 overflow-x-auto rounded-2xl border border-white/10 bg-[#0b0f17]/90 px-2 py-3 pb-3 shadow-xl shadow-black/20 backdrop-blur-xl scroll-smooth"
             >
               <button
                 onClick={() => setSelectedCat(null)}
+                aria-pressed={selectedCat === null}
                 className={`shrink-0 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
                   selectedCat === null
                     ? "bg-amber-500 text-white shadow-lg shadow-amber-500/20"
@@ -162,6 +174,7 @@ export default function MenuPage() {
                 <button
                   key={cat.id}
                   onClick={() => setSelectedCat(cat.id)}
+                  aria-pressed={selectedCat === cat.id}
                   className={`shrink-0 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all ${
                     selectedCat === cat.id
                       ? "bg-amber-500 text-white shadow-lg shadow-amber-500/20"
@@ -173,6 +186,31 @@ export default function MenuPage() {
               ))}
             </motion.div>
           )}
+
+          <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label className="relative block flex-1 sm:max-w-md">
+              <span className="sr-only">Search menu</span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search dishes, ingredients…"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 pl-10 text-sm text-white outline-none transition focus:border-amber-500/50 focus:bg-white/[0.07]"
+              />
+              <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <circle cx="11" cy="11" r="7" />
+                <path strokeLinecap="round" d="m20 20-4-4" />
+              </svg>
+            </label>
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-gray-400">
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(e) => setAvailableOnly(e.target.checked)}
+                className="h-4 w-4 accent-amber-500"
+              />
+              Available only
+            </label>
+          </div>
 
           {/* Loading Skeleton */}
           {loading && (
@@ -195,8 +233,12 @@ export default function MenuPage() {
 
           {/* Empty State */}
           {!loading && !error && filteredItems.length === 0 && (
-            <div className="text-center py-16">
-              <p className="text-gray-500 text-sm">No menu items available yet.</p>
+            <div className="rounded-2xl border border-dashed border-white/10 py-16 text-center">
+              <p className="text-sm font-semibold text-gray-300">No dishes match your search</p>
+              <p className="mt-2 text-xs text-gray-500">Try another category or clear the search.</p>
+              <button onClick={() => { setQuery(""); setSelectedCat(null); setAvailableOnly(false); }} className="mt-5 rounded-lg border border-amber-500/30 px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">
+                Clear filters
+              </button>
             </div>
           )}
 
@@ -222,6 +264,7 @@ export default function MenuPage() {
                         src={imageUrl}
                         alt={item.name}
                         loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         onError={(e) => {
                           const el = e.currentTarget;
@@ -244,6 +287,7 @@ export default function MenuPage() {
                         <span className="text-xl font-extrabold text-white">${Number(item.price).toFixed(2)}</span>
                         <button
                           onClick={() => handleAddToCart(item, imageUrl)}
+                          aria-label={item.available ? `Add ${item.name} to order` : `${item.name} is sold out`}
                           disabled={!item.available}
                           className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                             isAdded

@@ -32,6 +32,11 @@ export default function OrderCard({
   const mins = Math.max(0, Math.floor((now - new Date(order.created_at).getTime()) / 60000));
   const waitTone =
     mins >= 10 ? "text-red-400" : mins >= 5 ? "text-amber-400" : "text-gray-500";
+  const urgencyBorder = mins >= 10
+    ? "border-red-500/50 shadow-red-950/30"
+    : mins >= 5
+      ? "border-amber-500/30"
+      : "border-white/10";
 
   return (
     <motion.article
@@ -39,7 +44,7 @@ export default function OrderCard({
       {...depthIn}
       transition={SPRING}
       style={{ transformStyle: "preserve-3d" }}
-      className="rounded-xl border border-white/10 bg-[#111827] p-4 shadow-lg shadow-black/20"
+      className={`rounded-xl border bg-[#111827] p-4 shadow-lg shadow-black/20 ${urgencyBorder}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs text-gray-500">
@@ -81,7 +86,7 @@ export default function OrderCard({
             className={`shrink-0 text-[10px] font-bold tabular-nums ${waitTone}`}
             title={`On the board ${mins} min`}
           >
-            ⏱ {mins}m
+            {mins >= 10 ? "⚠ " : "⏱ "}{mins}m{mins >= 10 ? " delayed" : ""}
           </span>
         </div>
         <p className="mt-1 text-right text-base font-bold text-white tabular-nums">
@@ -94,13 +99,13 @@ export default function OrderCard({
         <div className="mt-3 flex items-center gap-2">
           <button
             onClick={() => onStatusChange(order.id, action.to)}
-            className={`flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-all ${action.style}`}
+            className={`min-h-11 flex-1 rounded-lg border px-3 py-2 text-xs font-bold transition-all ${action.style}`}
           >
             {action.label}
           </button>
           <button
             onClick={() => onStatusChange(order.id, "cancelled")}
-            className="rounded-lg border border-red-500/25 bg-red-500/10 px-2.5 py-2 text-xs font-bold text-red-400 transition-all hover:bg-red-500/20"
+            className="min-h-11 rounded-lg border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-bold text-red-400 transition-all hover:bg-red-500/20"
             title="Cancel order"
           >
             ✕

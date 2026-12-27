@@ -3,11 +3,13 @@
 // Premium slide-out cart drawer with dark luxury aesthetic
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { SPRING } from "@/lib/motion";
 import { useCart } from "@/lib/cart-context";
 import { mesa } from "@/lib/supabase";
 
 export default function CartDrawer({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
   const { items, total, removeItem, updateQuantity, clearCart, itemCount } = useCart();
   const [placing, setPlacing] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -22,6 +24,14 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
   // their table and the order lands on the floor grid as PENDING. When the
   // table_availability view (patch 0004) exists, reserved tables are shown
   // as disabled so two guests can't book the same table.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -97,7 +107,7 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
         setTimeout(() => {
           clearCart();
           onClose();
-          window.location.href = "/confirmation";
+          router.push("/confirmation");
         }, 1200);
       }
     } catch (e) {
@@ -125,12 +135,15 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
         animate={{ x: 0 }}
         exit={{ x: "100%" }}
         transition={SPRING}
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col bg-[#111827] border-l border-white/10 shadow-2xl shadow-black/50"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-title"
+        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-[#111827] shadow-2xl shadow-black/50"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-white">Your Order</h2>
+            <h2 id="cart-title" className="text-base font-bold text-white">Your Order</h2>
             <p className="text-xs text-gray-500">{itemCount} item{itemCount !== 1 ? "s" : ""}</p>
           </div>
           <button
@@ -287,12 +300,14 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
               <input
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
+                aria-label="Guest name (optional)"
                 placeholder="Name (optional)"
                 className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-gray-600 focus:border-amber-500/40 focus:outline-none"
               />
               <input
                 value={guestPhone}
                 onChange={(e) => setGuestPhone(e.target.value)}
+                aria-label="Guest phone (optional)"
                 placeholder="Phone (optional)"
                 inputMode="tel"
                 className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-gray-600 focus:border-amber-500/40 focus:outline-none"
@@ -300,6 +315,7 @@ export default function CartDrawer({ onClose }: { onClose: () => void }) {
               <input
                 value={guestNote}
                 onChange={(e) => setGuestNote(e.target.value)}
+                aria-label="Allergies or special request (optional)"
                 placeholder="Allergies / special request…"
                 className="col-span-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-gray-600 focus:border-amber-500/40 focus:outline-none"
               />

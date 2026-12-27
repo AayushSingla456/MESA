@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion } from "framer-motion";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Float, MeshDistortMaterial, Sphere, TorusKnot } from "@react-three/drei";
-import { useRef, useState, useEffect } from "react";
-import { depthIn } from "@/lib/motion";
+import { useState, useEffect } from "react";
 
 // Premium 3D Hero Scene
 function Hero3DScene() {

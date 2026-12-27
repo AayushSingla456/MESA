@@ -28,7 +28,6 @@ const STATUS_LABEL: Record<OrderStatus, string> = {
 
 export default function ConfirmationPage() {
   const [order, setOrder] = useState<PlacedOrder | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<OrderStatus | null>(null);
 
   useEffect(() => {
@@ -38,8 +37,6 @@ export default function ConfirmationPage() {
     } catch {
       /* ignore */
     }
-    setLoaded(true);
-
     // Live status: poll the order we just placed (anon can read orders).
     let active = true;
     const poll = () => {
