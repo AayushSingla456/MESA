@@ -25,15 +25,15 @@ export default function KpiCard({
         initial={{ opacity: 0, y: 24, scale: 0.96 }}
         animate={inView ? { opacity: 1, y: 0, scale: 1 } : {}}
         transition={{ type: "spring", stiffness: 260, damping: 24 }}
-        className="rounded-xl border border-zinc-200/70 bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(245,158,11,0.25)]"
+        className="rounded-xl border border-white/10 bg-[#111827] p-5 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]"
       >
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-sm font-medium text-zinc-500">{label}</p>
-            <p className="mt-1 text-3xl font-bold tracking-tight text-zinc-900 tabular-nums">
+            <p className="text-sm font-medium text-gray-500">{label}</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight text-white tabular-nums">
               {value}
             </p>
-            {sub && <p className="mt-1 text-xs text-zinc-400">{sub}</p>}
+            {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
           </div>
           <div
             className="flex h-10 w-10 items-center justify-center rounded-xl text-lg"

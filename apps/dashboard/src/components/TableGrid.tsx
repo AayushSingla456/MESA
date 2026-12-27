@@ -27,12 +27,12 @@ export default function TableGrid({
   };
 
   return (
-    <section className="rounded-xl border border-zinc-200/70 bg-white p-4">
-      <h2 className="mb-3 text-sm font-semibold text-zinc-700">Floor · live tables</h2>
-      <div className="grid grid-cols-4 gap-3">
+    <section className="rounded-xl border border-white/10 bg-[#111827] p-4">
+      <h2 className="mb-3 text-sm font-semibold text-gray-300">Floor · live tables</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {tables.map((t) => {
           const status = busyByTable.get(t.id);
-          const color = status ? STATUS_COLOR[status] : "#E4E4E7";
+          const color = status ? STATUS_COLOR[status] : "#4B5563";
           return (
             <motion.div
               key={t.id}
@@ -41,15 +41,15 @@ export default function TableGrid({
               transition={{ duration: 0.5 }}
               className="rounded-xl border p-3 text-center"
               style={{
-                borderColor: status ? `${color}55` : "#F4F4F5",
-                backgroundColor: status ? `${color}0d` : "#FAFAFA",
+                borderColor: status ? `${color}55` : "rgba(255,255,255,0.08)",
+                backgroundColor: status ? `${color}14` : "rgba(255,255,255,0.03)",
               }}
             >
-              <p className="text-xs font-semibold text-zinc-500">{t.name}</p>
-              <p className="text-lg font-bold text-zinc-800 tabular-nums">{t.seats}</p>
+              <p className="text-xs font-semibold text-gray-500">{t.name}</p>
+              <p className="text-lg font-bold text-white tabular-nums">{t.seats}</p>
               <p
                 className="mt-1 text-[10px] font-bold uppercase tracking-wider"
-                style={{ color: status ? STATUS_COLOR[status] : "#A1A1AA" }}
+                style={{ color: status ? STATUS_COLOR[status] : "#6B7280" }}
               >
                 {status ?? "free"}
               </p>
