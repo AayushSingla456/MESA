@@ -177,7 +177,7 @@ export default function LandingPage() {
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold uppercase tracking-wider"
             >
               <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              Next-Gen Hospitality OS
+              Interactive restaurant demo
             </motion.div>
 
             <motion.h1
@@ -186,7 +186,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6, delay: 0.1 }}
               className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white leading-[1.1]"
             >
-              Elevate Dining Into an <span className="text-gold-gradient">Immersive Art</span>
+              From the table to <span className="text-gold-gradient">the kitchen</span>
             </motion.h1>
 
             <motion.p
@@ -195,7 +195,7 @@ export default function LandingPage() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="text-lg text-gray-400 max-w-2xl leading-relaxed font-normal"
             >
-              Mesa turns traditional dining into a high-margin digital experience. Interactive 3D menus, instant contactless ordering, and real-time kitchen orchestration — all built for luxury restaurants.
+              Explore the menu as a guest, then see how restaurant staff track orders and manage tables. The Ember House is a sample venue.
             </motion.p>
 
             <motion.div
@@ -226,16 +226,16 @@ export default function LandingPage() {
               className="pt-8 border-t border-white/10 grid grid-cols-3 gap-6"
             >
               <div>
-                <p className="text-3xl font-extrabold text-white">32%</p>
-                <p className="text-xs text-gray-400 mt-1">Higher Average Check</p>
+                <p className="text-xl font-bold text-white">Guests</p>
+                <p className="text-sm text-gray-300 mt-1">Browse dishes</p>
               </div>
               <div>
-                <p className="text-3xl font-extrabold text-amber-400">&lt; 3s</p>
-                <p className="text-xs text-gray-400 mt-1">Order Dispatch Latency</p>
+                <p className="text-xl font-bold text-amber-400">Kitchen</p>
+                <p className="text-sm text-gray-300 mt-1">Track orders</p>
               </div>
               <div>
-                <p className="text-3xl font-extrabold text-white">100%</p>
-                <p className="text-xs text-gray-400 mt-1">Web-Native (Zero Apps)</p>
+                <p className="text-xl font-bold text-white">Staff</p>
+                <p className="text-sm text-gray-300 mt-1">Manage tables</p>
               </div>
             </motion.div>
           </div>
@@ -317,7 +317,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
             <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Built For Enterprise Operations</p>
-            <h2 className="text-4xl font-extrabold text-white tracking-tight">The Three Pillars of Mesa Suite</h2>
+            <h2 className="text-4xl font-extrabold text-white tracking-tight">How the team handles an order</h2>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
@@ -346,15 +346,15 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-16 space-y-4">
             <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Under the Hood</p>
-            <h2 className="text-4xl font-extrabold text-white tracking-tight">Enterprise Technology, Zero Friction</h2>
-            <p className="text-gray-400 text-sm">Every layer of Mesa is engineered for real-time throughput and web-native deployment — no app stores, no native builds.</p>
+            <h2 className="text-4xl font-extrabold text-white tracking-tight">How Mesa works</h2>
+            <p className="text-gray-400 text-sm">Guests and staff can use Mesa from a browser without installing an app.</p>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
               {
                 name: "Supabase Realtime",
-                desc: "Postgres CDC streams every order change to the kitchen board and floor grid in under 300ms.",
+                desc: "The kitchen board and floor grid subscribe to order updates from Postgres.",
                 icon: "⚡",
               },
               {
@@ -363,8 +363,8 @@ export default function LandingPage() {
                 icon: "🧊",
               },
               {
-                name: "Next.js Edge",
-                desc: "Static-first guest pages, streamed dashboards, and instant hot-reload for staff tooling.",
+                name: "Next.js",
+                desc: "Separate views for diners and staff share one web application.",
                 icon: "▲",
               },
               {
@@ -397,7 +397,7 @@ export default function LandingPage() {
             <div className="w-7 h-7 rounded-lg bg-amber-500 flex items-center justify-center text-white font-black text-xs">M</div>
             <span className="text-gray-300 font-bold">MESA F&amp;B Business-in-a-Box</span>
           </div>
-          <p>© 2026 Mesa Systems Inc. All rights reserved.</p>
+          <p>Mesa · Restaurant ordering demo by Aayush Singla</p>
         </div>
       </footer>
     </div>
