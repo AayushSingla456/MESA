@@ -85,7 +85,7 @@ const FEATURES = [
       </svg>
     ),
     title: "Real-Time Kitchen Sync",
-    desc: "Zero-delay order propagation from guest device straight to kitchen display system & floor staff dashboard.",
+    desc: "The kitchen sees incoming tickets and can mark them as preparing, ready or complete.",
   },
   {
     icon: (
@@ -93,8 +93,8 @@ const FEATURES = [
         <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
       </svg>
     ),
-    title: "Ultra-Fast Contactless Ordering",
-    desc: "No apps to download. Guests scan table QR code, browse interactive menu, customize dishes, and pay instantly.",
+    title: "Tableside ordering",
+    desc: "Guests browse dishes, review their cart and select a table from their phone.",
   },
   {
     icon: (
@@ -103,8 +103,8 @@ const FEATURES = [
         <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0013.5 3v7.5z" />
       </svg>
     ),
-    title: "Executive Intelligence Suite",
-    desc: "Live revenue stream tracking, table turn rate analytics, food cost ratios, and staff efficiency metrics.",
+    title: "The floor view",
+    desc: "Staff can see which tables are occupied while keeping the order queue in view.",
   },
 ];
 

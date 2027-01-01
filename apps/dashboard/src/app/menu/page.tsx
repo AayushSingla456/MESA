@@ -130,7 +130,7 @@ export default function MenuPage() {
               animate={{ opacity: 1, y: 0 }}
               className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-bold uppercase tracking-widest"
             >
-              Interactive Menu · Real Data
+              Interactive menu · Sample venue
             </motion.span>
             <motion.h1
               initial={{ opacity: 0, y: 10 }}
@@ -146,7 +146,7 @@ export default function MenuPage() {
               transition={{ delay: 0.2 }}
               className="text-sm text-gray-400 max-w-xl mx-auto"
             >
-              Browse our live menu data pulled directly from our restaurant POS system. Add items to your order and check out securely.
+              Explore the menu, add dishes to your cart and review your order before choosing a table.
             </motion.p>
           </div>
         </div>
